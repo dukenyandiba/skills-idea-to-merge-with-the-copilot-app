@@ -8,16 +8,16 @@
       name="url"
       type="text"
       inputmode="url"
-      autocomplete="off"
+      autocomplete="url"
       spellcheck="false"
-      placeholder="https://example.com"
+      placeholder="example.com"
       required
     />
   </div>
   <button type="submit">Add bookmark</button>
 </form>
 
-<p class="hint">Paste a URL and select <strong>Add bookmark</strong> to generate its short <code>mona-</code> slug.</p>
+<p class="hint">Paste a URL with or without <code>https://</code> to create a short <code>mona-</code> link.</p>
 <p id="storage-status" class="status" role="status" aria-live="polite" hidden></p>
 
 <p id="empty-state" class="empty">No bookmarks yet — add your first link above.</p>
@@ -27,19 +27,18 @@
   <button id="clear-all" type="button" class="clear">Clear all</button>
 </div>
 
-<ul id="bookmark-list" aria-label="Saved bookmarks" aria-live="polite">
-  <!-- Bookmarks render here in the browser. -->
-</ul>
+<ul id="bookmark-list" aria-label="Saved bookmarks" aria-live="polite"></ul>
 
 <script>
   import {
     COUNTER_KEY,
     STORAGE_KEY,
+    formatBookmark,
     loadBookmarks,
     nextSlug,
     normalizeUrl,
     type Bookmark,
-  } from '../lib/bookmarks';
+  } from '../lib/bookmarks.ts';
 
   const form = document.getElementById('add-bookmark');
   const input = document.getElementById('url') as HTMLInputElement | null;
@@ -48,7 +47,6 @@
   const listHeader = document.getElementById('list-header');
   const clearButton = document.getElementById('clear-all');
   const storageStatus = document.getElementById('storage-status');
-
   let bookmarks: Bookmark[] = [];
 
   function announce(message: string): void {
@@ -61,7 +59,7 @@
     try {
       return loadBookmarks(localStorage.getItem(STORAGE_KEY));
     } catch {
-      announce('Browser storage is unavailable. Saved bookmarks could not be loaded.');
+      announce('Could not read saved bookmarks from this browser.');
       return [];
     }
   }
@@ -77,16 +75,16 @@
 
   function readCounter(): number {
     try {
-      const parsed = Number.parseInt(localStorage.getItem(COUNTER_KEY) ?? '', 10);
-      return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+      const value = Number.parseInt(localStorage.getItem(COUNTER_KEY) ?? '', 10);
+      return Number.isSafeInteger(value) && value >= 0 ? value : 0;
     } catch {
       return 0;
     }
   }
 
-  function saveCounter(counter: number): boolean {
+  function saveCounter(value: number): boolean {
     try {
-      localStorage.setItem(COUNTER_KEY, String(counter));
+      localStorage.setItem(COUNTER_KEY, String(value));
       return true;
     } catch {
       return false;
@@ -98,16 +96,14 @@
     button.type = 'button';
     button.className = 'copy';
     button.textContent = 'Copy';
+    button.setAttribute('aria-label', `Copy ${slug}`);
     button.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(slug);
-        button.textContent = 'Copied';
+        announce(`${slug} copied.`);
       } catch {
-        button.textContent = 'Copy failed';
+        announce('Could not copy the slug. Select and copy it manually.');
       }
-      window.setTimeout(() => {
-        button.textContent = 'Copy';
-      }, 1400);
     });
     return button;
   }
@@ -119,6 +115,7 @@
     for (const bookmark of bookmarks) {
       const item = document.createElement('li');
       item.className = 'bookmark';
+      item.setAttribute('aria-label', formatBookmark(bookmark));
 
       const link = document.createElement('a');
       link.className = 'url';
@@ -129,14 +126,13 @@
 
       const separator = document.createElement('span');
       separator.className = 'separator';
-      separator.setAttribute('aria-hidden', 'true');
       separator.textContent = ' :: ';
 
-      const badge = document.createElement('span');
-      badge.className = 'slug';
-      badge.textContent = bookmark.slug;
+      const slug = document.createElement('span');
+      slug.className = 'slug';
+      slug.textContent = bookmark.slug;
 
-      item.append(link, separator, badge, createCopyButton(bookmark.slug));
+      item.append(link, separator, slug, createCopyButton(bookmark.slug));
       list.append(item);
     }
 
@@ -154,15 +150,13 @@
       const url = normalizeUrl(input.value);
       let counter = readCounter();
       let slug = nextSlug(counter);
-
       const usedSlugs = new Set(bookmarks.map((bookmark) => bookmark.slug));
       while (usedSlugs.has(slug)) {
         counter += 1;
         slug = nextSlug(counter);
       }
 
-      const bookmark = { url, slug };
-      bookmarks = [...bookmarks, bookmark];
+      bookmarks = [...bookmarks, { url, slug }];
       const counterSaved = saveCounter(counter + 1);
       const bookmarksSaved = saveBookmarks();
       render();
@@ -172,10 +166,7 @@
       input.value = '';
       input.focus();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Enter a valid URL';
-      input.setCustomValidity(message);
-      input.reportValidity();
-      input.addEventListener('input', () => input.setCustomValidity(''), { once: true });
+      announce(error instanceof Error ? error.message : 'Enter a valid web address.');
     }
   });
 
