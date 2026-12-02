@@ -9,6 +9,7 @@ import {
 test('normalizes URLs with and without https', () => {
   assert.equal(normalizeUrl('www.example.com'), 'https://www.example.com/');
   assert.equal(normalizeUrl('https://www.example.com'), 'https://www.example.com/');
+  assert.equal(normalizeUrl('localhost:4321/path'), 'https://localhost:4321/path');
 });
 
 test('loads empty storage safely', () => {

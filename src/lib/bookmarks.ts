@@ -12,7 +12,10 @@ export function normalizeUrl(input: string): string {
     throw new Error('Enter a URL');
   }
 
-  const withProtocol = /^[a-z][a-z\d+\-.]*:/i.test(trimmed)
+  const protocol = /^([a-z][a-z\d+\-.]*):/i.exec(trimmed);
+  const isHostAndPort = /^[^/?#]+:\d+(?:[/?#]|$)/.test(trimmed);
+  const withProtocol = /^https?:\/\//i.test(trimmed) ||
+      (protocol && !isHostAndPort)
     ? trimmed
     : `https://${trimmed.replace(/^\/\//, '')}`;
 

@@ -18,6 +18,7 @@
 </form>
 
 <p class="hint">Paste a URL and select <strong>Add bookmark</strong> to generate its short <code>mona-</code> slug.</p>
+<p id="storage-status" class="status" role="status" aria-live="polite" hidden></p>
 
 <p id="empty-state" class="empty">No bookmarks yet — add your first link above.</p>
 
@@ -46,22 +47,31 @@
   const emptyState = document.getElementById('empty-state');
   const listHeader = document.getElementById('list-header');
   const clearButton = document.getElementById('clear-all');
+  const storageStatus = document.getElementById('storage-status');
 
   let bookmarks: Bookmark[] = [];
+
+  function announce(message: string): void {
+    if (!storageStatus) return;
+    storageStatus.textContent = message;
+    storageStatus.hidden = !message;
+  }
 
   function readBookmarks(): Bookmark[] {
     try {
       return loadBookmarks(localStorage.getItem(STORAGE_KEY));
     } catch {
+      announce('Browser storage is unavailable. Saved bookmarks could not be loaded.');
       return [];
     }
   }
 
-  function saveBookmarks(): void {
+  function saveBookmarks(): boolean {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(bookmarks));
+      return true;
     } catch {
-      // Keep the in-memory list usable if storage is unavailable or full.
+      return false;
     }
   }
 
@@ -74,11 +84,12 @@
     }
   }
 
-  function saveCounter(counter: number): void {
+  function saveCounter(counter: number): boolean {
     try {
       localStorage.setItem(COUNTER_KEY, String(counter));
+      return true;
     } catch {
-      // A slug remains valid even if the counter cannot be persisted.
+      return false;
     }
   }
 
@@ -152,9 +163,12 @@
 
       const bookmark = { url, slug };
       bookmarks = [...bookmarks, bookmark];
-      saveCounter(counter + 1);
-      saveBookmarks();
+      const counterSaved = saveCounter(counter + 1);
+      const bookmarksSaved = saveBookmarks();
       render();
+      announce(counterSaved && bookmarksSaved
+        ? ''
+        : 'Bookmark added for this session, but browser storage is unavailable.');
       input.value = '';
       input.focus();
     } catch (error) {
@@ -169,13 +183,18 @@
     if (!window.confirm('Clear all saved bookmarks?')) return;
 
     bookmarks = [];
+    let clearedFromStorage = false;
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(COUNTER_KEY);
+      clearedFromStorage = true;
     } catch {
-      // Clear the visible list even if storage is unavailable.
+      clearedFromStorage = false;
     }
     render();
+    announce(clearedFromStorage
+      ? ''
+      : 'Bookmarks were cleared for this session, but browser storage could not be updated.');
   });
 
   bookmarks = readBookmarks();
