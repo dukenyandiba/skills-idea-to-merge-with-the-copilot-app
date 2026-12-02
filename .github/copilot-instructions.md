@@ -16,5 +16,5 @@ Project context Copilot should apply to every session in this repository.
 
 ## Persistence and hydration rules
 
-- Persist bookmarks in the browser using `localStorage`.
-- Run browser-only bookmark code behind an Astro `client:load` boundary so server-side rendering never accesses `localStorage`.
+- Bookmarks persist in the browser using `localStorage` under the `mona-bookmarks` key.
+- Browser-only bookmark code must run behind an Astro inline `<script>` or `client:load` boundary so the static build never touches browser APIs.
